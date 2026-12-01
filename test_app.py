@@ -527,7 +527,7 @@ with sync_playwright() as p:
     check(pg.evaluate("localStorage.getItem('burnbank.v2')") is None and pg.locator("#p-now").text_content() == "—", "fresh install: nothing stored, no start weight")
     pg.click("nav button[data-view=progress]")
     check(pg.locator("#p-weeksempty").is_visible() and pg.locator("#p-avg b.na").count() == 15, "fresh: weeks empty, all averages '—'")
-    # Sam's example: goal 10 kg on a fresh app = 77,000 kcal -> 308 h / 1,478 km at 4.8; 213.9 h / 1,497 km at 7 (360 kcal/h)
+    # Worked example: goal 10 kg on a fresh app = 77,000 kcal -> 308 h / 1,478 km at 4.8; 213.9 h / 1,497 km at 7 (360 kcal/h)
     pg.click("nav button[data-view=goal]"); pg.fill("#in-goal", "10"); pg.click("#f-goal button[type=submit]")
     pg.click("nav button[data-view=progress]")
     check(pg.locator("#p-wleft").inner_text() == "77,000 kcal" and pg.locator("#p-w0").inner_text() == "308 h · 1,478 km" and pg.locator("#p-w1").inner_text() == "214 h · 1,497 km",
