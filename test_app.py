@@ -267,6 +267,7 @@ with sync_playwright() as p:
     pg.click("nav button[data-view=menu]")
     check(pg.locator("#m-saved").inner_text() == "700 kcal", "total persists after reload")
     # backup round-trip carries calc
+    pg.wait_for_function("localStorage.getItem('burnbank.v2') !== null")
     backup = json.dumps(state(pg))
     check('"calc": {' in json.dumps(json.loads(backup), indent=1) and json.loads(backup)["calc"]["age"] == 28, "a copied backup carries the calculator inputs")
     # reset keeps settings, including the calculator inputs
@@ -526,6 +527,11 @@ with sync_playwright() as p:
     check(pg.evaluate("localStorage.getItem('burnbank.v2')") is None and pg.locator("#p-now").text_content() == "—", "fresh install: nothing stored, no start weight")
     pg.click("nav button[data-view=progress]")
     check(pg.locator("#p-weeksempty").is_visible() and pg.locator("#p-avg b.na").count() == 15, "fresh: weeks empty, all averages '—'")
+    # Sam's example: goal 10 kg on a fresh app = 77,000 kcal -> 308 h / 1,478 km at 4.8; 213.9 h / 1,497 km at 7 (360 kcal/h)
+    pg.click("nav button[data-view=goal]"); pg.fill("#in-goal", "10"); pg.click("#f-goal button[type=submit]")
+    pg.click("nav button[data-view=progress]")
+    check(pg.locator("#p-wleft").inner_text() == "77,000 kcal" and pg.locator("#p-w0").inner_text() == "308 h · 1,478 km" and pg.locator("#p-w1").inner_text() == "214 h · 1,497 km",
+          "setting a goal updates Progress at once; 10 kg -> 308 h · 1,478 km and 214 h · 1,497 km: %s | %s" % (pg.locator("#p-w0").inner_text(), pg.locator("#p-w1").inner_text()))
     pg.click("nav button[data-view=today]"); pg.click("#btn-help")
     check("Progress" in pg.locator("#help").inner_text(), "help sheet has a Progress section")
     check(errors == [], "no page errors (fresh progress): " + "; ".join(errors))

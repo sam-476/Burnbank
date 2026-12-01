@@ -1157,7 +1157,7 @@ $('f-goal').addEventListener('submit',function(ev){
   var v=parseFloat($('in-goal').value);
   if(isNaN(v)||v<0)return;
   S.goalKg=v*kcalPerUnit()/KCAL_KG;
-  save();renderGoal();toast('Goal set');$('in-goal').blur();
+  save();renderGoal();renderProgress();toast('Goal set');$('in-goal').blur();
 });
 
 /* ---------- Progress: calorie estimate vs scale, projection at the recent rate, averages, weeks ----------
