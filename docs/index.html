@@ -209,6 +209,7 @@ input[type=date]{font-family:var(--mono);font-variant-numeric:tabular-nums;font-
 .wlist .l{white-space:normal;display:flex;flex-direction:column;line-height:1.3}
 .wlist .l small{font-size:12px;color:var(--muted)}
 .wlist .k{display:flex;gap:8px;align-items:center}
+.macros.two{grid-template-columns:repeat(2,1fr)}
 .xbtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--raise);color:var(--muted);font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 
 /* Menu */
@@ -398,6 +399,21 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
       <span id="p-leftl">Left to goal</span><b id="p-left">—</b>
       <span id="p-etal">Goal around</span><b id="p-eta">—</b>
     </div>
+  </section>
+  <section class="card" id="p-walkcard" hidden>
+    <h2>Walk bank</h2>
+    <div class="kv">
+      <span>Left to goal</span><b id="p-wleft">—</b>
+      <span>At <span id="p-wsp0">4.8</span> km/h</span><b id="p-w0">—</b>
+      <span>At <span id="p-wsp1">7</span> km/h</span><b id="p-w1">—</b>
+    </div>
+    <form class="macros two" id="f-walk" autocomplete="off">
+      <label>Regular (km/h)<input type="number" id="in-ws0" inputmode="decimal" min="1" max="15" step="0.1"></label>
+      <label>kcal per hour<input type="number" id="in-wk0" inputmode="numeric" min="50" max="1500" step="10"></label>
+      <label>Fast (km/h)<input type="number" id="in-ws1" inputmode="decimal" min="1" max="15" step="0.1"></label>
+      <label>kcal per hour<input type="number" id="in-wk1" inputmode="numeric" min="50" max="1500" step="10"></label>
+    </form>
+    <p class="note">What walking alone would take to cover what's left of your goal: the calories left ÷ what an hour at that pace burns on top of your day. Just for reference; it doesn't change your rate, projection or goal date.</p>
   </section>
   <section class="card" id="p-acccard" hidden>
     <h2>Scale vs calories</h2>
@@ -644,7 +660,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
     <div class="how"><h4>Goal, no scale</h4>
       <p>Set the weight you want to lose. 1 kg of fat is about 7,700 kcal, so Total saved becomes a progress bar and a weight estimate. Scales lie day to day; this doesn't.</p></div>
     <div class="how"><h4>Progress</h4>
-      <p>Add your starting weight once and Progress draws where your calories say you are, plus a dashed line for where this rate (your last 14 days) takes you. Weigh-ins are optional: log one whenever you step on a scale. The dots are the scale, the line is the calories, and the gap shows how close your counting is. Averages and week-by-week totals are there too.</p></div>
+      <p>Add your starting weight once and Progress draws where your calories say you are, plus a dashed line for where this rate (your last 14 days) takes you. Weigh-ins are optional: log one whenever you step on a scale. The dots are the scale, the line is the calories, and the gap shows how close your counting is. Averages and week-by-week totals are there too, and the Walk bank turns what's left of your goal into hours and kilometres of walking at two paces (set your own speeds and kcal per hour there). It's for reference and never changes your rate or goal date.</p></div>
     <div class="how"><h4>Macros and supplements</h4>
       <p>Tick "Advanced" when adding food to enter protein (carbs and fat if you like). The Macros tab shows today's totals and lets you tick the supplements you took. None of it changes your balance.</p></div>
     <div class="how"><h4>Little things</h4>
@@ -685,9 +701,20 @@ function newSupp(){return {vit:false,other:false}}
 
 function fresh(){
   var k=dateKey(new Date());
-  return {tdee:2400,unit:'kg',goalKg:0,startDate:k,todayKey:k,today:{entries:[],supp:newSupp()},history:[],favs:[],recap:null,notif:true,theme:'dark',adv:false,moveSeen:false,calc:null,startWeight:null,weighIns:[]};
+  return {tdee:2400,unit:'kg',goalKg:0,startDate:k,todayKey:k,today:{entries:[],supp:newSupp()},history:[],favs:[],recap:null,notif:true,theme:'dark',adv:false,moveSeen:false,calc:null,startWeight:null,weighIns:[],walk:defaultWalk()};
 }
 /* Weights are stored in kg. startWeight {date,kg} anchors the calorie estimate; weighIns [{date,kg}] are scale readings, one per day. */
+/* Walk bank: two paces, each {speed km/h, kcal burned per hour on top of the day}. The fast pace defaults to the
+   same kcal per km as the regular one (250 ÷ 4.8 × 7 ≈ 365); both are editable. */
+function defaultWalk(){return [{speed:4.8,kcal:250},{speed:7,kcal:360}]}
+function fixWalk(w){
+  var d=defaultWalk();
+  if(!Array.isArray(w))return d;
+  return d.map(function(def,i){
+    var x=w[i]||{},v=x.speed,k=x.kcal;
+    return {speed:(typeof v==='number'&&v>=1&&v<=15)?v:def.speed,kcal:(typeof k==='number'&&k>=50&&k<=1500)?k:def.kcal};
+  });
+}
 function isKey(k){return typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&!isNaN(keyToDate(k))}
 function okKg(v){return typeof v==='number'&&isFinite(v)&&v>=20&&v<=400}
 function fixWeights(o){
@@ -737,6 +764,7 @@ function upgrade(o){
   if(typeof o.moveSeen!=='boolean')o.moveSeen=false;
   o.calc=fixCalc(o.calc);
   fixWeights(o);
+  o.walk=fixWalk(o.walk);
   if(!o.today||typeof o.today!=='object')o.today={entries:[]};
   fixDay(o.today);
   for(var j=0;j<o.history.length;j++)fixDay(o.history[j]);
@@ -1195,7 +1223,8 @@ function renderProgress(){
   renderAverages();renderWeeks();
   if(!sw){
     $('p-now').textContent='—';$('p-herosub').textContent='Add your starting weight below to see the chart.';
-    $('p-acccard').hidden=true;progLast=null;return;
+    $('p-acccard').hidden=true;progLast=null;
+    renderWalk(S.goalKg>0?goalKcal()-totalSaved():null);return;
   }
   var series=estSeries(),base=toU(sw.kg),now=series[series.length-1].w,r=recentRate(),gw=goalWeight();
   $('p-now').textContent=fmtW(now);
@@ -1217,6 +1246,7 @@ function renderProgress(){
       setKv('p-eta',eta);
     }
   }
+  renderWalk(hasGoal?(now-gw)*kpu:null);
   /* Scale vs calories: the latest weigh-in on or after the start, against the estimate for that morning. */
   var comp=S.weighIns.filter(function(w){return w.date>=sw.date&&w.date<=today});
   $('p-acccard').hidden=!comp.length;
@@ -1244,6 +1274,49 @@ function renderProgress(){
   renderProgChart();
 }
 
+/* Calories left to the goal turned into hours and km of walking at two paces. Reference only: never feeds the rate. */
+var progWalkLeft=null;
+function fmtHours(h){return (h<10?h.toFixed(1):fmt(h))+' h'}
+function fmtKm(km){return (km<100?km.toFixed(1):fmt(km))+' km'}
+function walkLine(i,pace){
+  $('p-wsp'+i).textContent=+pace.speed.toFixed(1);
+  if(!progWalkLeft){setKv('p-w'+i,'—');return}
+  var h=progWalkLeft/pace.kcal;
+  setKv('p-w'+i,fmtHours(h)+' · '+fmtKm(h*pace.speed));
+}
+function walkFields(){for(var i=0;i<2;i++){$('in-ws'+i).value=S.walk[i].speed;$('in-wk'+i).value=S.walk[i].kcal}}
+function renderWalk(left){
+  $('p-walkcard').hidden=left==null;
+  if(!inForm('f-walk'))walkFields();
+  progWalkLeft=left==null?null:Math.max(0,left);
+  if(left==null)return;
+  setKv('p-wleft',progWalkLeft?fmt(progWalkLeft)+' kcal':'Goal reached');
+  walkLine(0,S.walk[0]);walkLine(1,S.walk[1]);
+}
+/* Live while typing; saved on change/Enter. A value out of range is toasted and put back. */
+function walkRead(i){
+  var v=parseFloat($('in-ws'+i).value),k=parseFloat($('in-wk'+i).value);
+  return {speed:v,kcal:k,okV:v>=1&&v<=15,okK:k>=50&&k<=1500};
+}
+function walkInput(commit){
+  var next=[];
+  for(var i=0;i<2;i++){
+    var r=walkRead(i);
+    if(commit&&(!r.okV||!r.okK)){
+      toast(!r.okV?'Speed should be between 1 and 15 km/h':'kcal per hour should be between 50 and 1,500');
+      walkFields();next=null;break;
+    }
+    next.push({speed:r.okV?Math.round(r.speed*10)/10:S.walk[i].speed,kcal:r.okK?r.kcal:S.walk[i].kcal});
+  }
+  if(commit&&next){S.walk=next;save()}
+  var use=next||S.walk;
+  if(progWalkLeft!=null){walkLine(0,use[0]);walkLine(1,use[1])}
+}
+['in-ws0','in-wk0','in-ws1','in-wk1'].forEach(function(id){
+  $(id).addEventListener('input',function(){walkInput(false)});
+  $(id).addEventListener('change',function(){walkInput(true)});
+});
+$('f-walk').addEventListener('submit',function(ev){ev.preventDefault();walkInput(true);document.activeElement.blur()});
 function renderProgChart(){
   if(!progLast)return;
   var series=progLast.series,r=progLast.r,gw=progLast.gw,today=S.todayKey,kpu=kcalPerUnit();
@@ -1640,8 +1713,8 @@ $('btn-move-restore').addEventListener('click',function(){
 $('btn-reset').addEventListener('click',function(){$('reset-box').hidden=false;$('btn-reset').hidden=true});
 $('btn-reset-no').addEventListener('click',function(){$('reset-box').hidden=true;$('btn-reset').hidden=false});
 $('btn-reset-yes').addEventListener('click',function(){
-  var keep={tdee:S.tdee,unit:S.unit,notif:S.notif,theme:S.theme,adv:S.adv,calc:S.calc};
-  S=fresh();S.tdee=keep.tdee;S.unit=keep.unit;S.notif=keep.notif;S.theme=keep.theme;S.adv=keep.adv;S.calc=keep.calc;S.moveSeen=true;
+  var keep={tdee:S.tdee,unit:S.unit,notif:S.notif,theme:S.theme,adv:S.adv,calc:S.calc,walk:S.walk};
+  S=fresh();S.tdee=keep.tdee;S.unit=keep.unit;S.notif=keep.notif;S.theme=keep.theme;S.adv=keep.adv;S.calc=keep.calc;S.walk=keep.walk;S.moveSeen=true;
   chartMonth=null;openDay=null;progSel=null;save();
   $('reset-box').hidden=true;$('btn-reset').hidden=false;
   renderAll();showView('today');toast('Reset. Fresh start from today.');
