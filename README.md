@@ -1,4 +1,4 @@
-# Burnbank 2.2
+# Burnbank 2.3
 
 A calorie balance that ticks up every hour. Start the day at 0, earn your daily number hour by hour, food takes from it, exercise gives back. Midnight banks the day. No account, no server. The Progress tab draws your weight from calories alone, and if you do step on a scale it shows how close the two are.
 
@@ -10,7 +10,7 @@ Single-file web app with an Android wrapper. Everything stays on the device.
 |---|---|
 | `burnbank.html` | The whole app in one file (no libraries, no network). |
 | `docs/index.html` | The same app as a complete page, ready to host as a website (GitHub Pages: Settings → Pages → source `main` / `docs`). |
-| `android/` | Android wrapper: WebView + three daily reminders. Package `app.burnbank2`, versionName 2.2 (versionCode 3), installs over 2.0 and 2.1. |
+| `android/` | Android wrapper: WebView + three daily reminders. Package `app.burnbank2`, versionName 2.3 (versionCode 4), installs over 2.0–2.2. |
 | `build.sh` | Builds and signs `Burnbank.apk`. Tools it needs are listed at the top of the script. |
 | `make_asset.py` | Turns `burnbank.html` into `android/assets/index.html`. |
 | `make_icons.py` | Launcher PNGs for older launchers (the adaptive icon is in `android/res/`). |

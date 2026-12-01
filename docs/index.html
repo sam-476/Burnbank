@@ -404,16 +404,14 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
     <h2>Walk bank</h2>
     <div class="kv">
       <span>Left to goal</span><b id="p-wleft">—</b>
-      <span>At <span id="p-wsp0">4.8</span> km/h</span><b id="p-w0">—</b>
-      <span>At <span id="p-wsp1">7</span> km/h</span><b id="p-w1">—</b>
+      <span>At <span id="p-wsp0">4.8</span> km/h <span class="sub" id="p-wk0"></span></span><b id="p-w0">—</b>
+      <span>At <span id="p-wsp1">7</span> km/h <span class="sub" id="p-wk1"></span></span><b id="p-w1">—</b>
     </div>
     <form class="macros two" id="f-walk" autocomplete="off">
-      <label>Regular (km/h)<input type="number" id="in-ws0" inputmode="decimal" min="1" max="15" step="0.1"></label>
-      <label>kcal per hour<input type="number" id="in-wk0" inputmode="numeric" min="50" max="1500" step="10"></label>
-      <label>Fast (km/h)<input type="number" id="in-ws1" inputmode="decimal" min="1" max="15" step="0.1"></label>
-      <label>kcal per hour<input type="number" id="in-wk1" inputmode="numeric" min="50" max="1500" step="10"></label>
+      <label>Regular (km/h)<input type="number" id="in-ws0" inputmode="decimal" min="2" max="16" step="0.1"></label>
+      <label>Fast (km/h)<input type="number" id="in-ws1" inputmode="decimal" min="2" max="16" step="0.1"></label>
     </form>
-    <p class="note">What walking alone would take to cover what's left of your goal: the calories left ÷ what an hour at that pace burns on top of your day. Just for reference; it doesn't change your rate, projection or goal date.</p>
+    <p class="note" id="p-wnote">What walking alone would take to cover what's left of your goal. Just for reference; it doesn't change your rate, projection or goal date.</p>
   </section>
   <section class="card" id="p-acccard" hidden>
     <h2>Scale vs calories</h2>
@@ -660,7 +658,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
     <div class="how"><h4>Goal, no scale</h4>
       <p>Set the weight you want to lose. 1 kg of fat is about 7,700 kcal, so Total saved becomes a progress bar and a weight estimate. Scales lie day to day; this doesn't.</p></div>
     <div class="how"><h4>Progress</h4>
-      <p>Add your starting weight once and Progress draws where your calories say you are, plus a dashed line for where this rate (your last 14 days) takes you. Weigh-ins are optional: log one whenever you step on a scale. The dots are the scale, the line is the calories, and the gap shows how close your counting is. Averages and week-by-week totals are there too, and the Walk bank turns what's left of your goal into hours and kilometres of walking at two paces (set your own speeds and kcal per hour there). It's for reference and never changes your rate or goal date.</p></div>
+      <p>Add your starting weight once and Progress draws where your calories say you are, plus a dashed line for where this rate (your last 14 days) takes you. Weigh-ins are optional: log one whenever you step on a scale. The dots are the scale, the line is the calories, and the gap shows how close your counting is. Averages and week-by-week totals are there too, and the Walk bank turns what's left of your goal into hours and kilometres of walking at two speeds you choose; what an hour burns is worked out from the speed and your current weight. It's for reference and never changes your rate or goal date.</p></div>
     <div class="how"><h4>Macros and supplements</h4>
       <p>Tick "Advanced" when adding food to enter protein (carbs and fat if you like). The Macros tab shows today's totals and lets you tick the supplements you took. None of it changes your balance.</p></div>
     <div class="how"><h4>Little things</h4>
@@ -704,16 +702,12 @@ function fresh(){
   return {tdee:2400,unit:'kg',goalKg:0,startDate:k,todayKey:k,today:{entries:[],supp:newSupp()},history:[],favs:[],recap:null,notif:true,theme:'dark',adv:false,moveSeen:false,calc:null,startWeight:null,weighIns:[],walk:defaultWalk()};
 }
 /* Weights are stored in kg. startWeight {date,kg} anchors the calorie estimate; weighIns [{date,kg}] are scale readings, one per day. */
-/* Walk bank: two paces, each {speed km/h, kcal burned per hour on top of the day}. The fast pace defaults to the
-   same kcal per km as the regular one (250 ÷ 4.8 × 7 ≈ 365); both are editable. */
-function defaultWalk(){return [{speed:4.8,kcal:250},{speed:7,kcal:360}]}
+/* Walk bank: two speeds in km/h. What an hour burns is worked out from the speed and the current weight. */
+function defaultWalk(){return [{speed:4.8},{speed:7}]}
 function fixWalk(w){
   var d=defaultWalk();
   if(!Array.isArray(w))return d;
-  return d.map(function(def,i){
-    var x=w[i]||{},v=x.speed,k=x.kcal;
-    return {speed:(typeof v==='number'&&v>=1&&v<=15)?v:def.speed,kcal:(typeof k==='number'&&k>=50&&k<=1500)?k:def.kcal};
-  });
+  return d.map(function(def,i){var v=w[i]&&w[i].speed;return {speed:(typeof v==='number'&&v>=2&&v<=16)?v:def.speed}});
 }
 function isKey(k){return typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&!isNaN(keyToDate(k))}
 function okKg(v){return typeof v==='number'&&isFinite(v)&&v>=20&&v<=400}
@@ -1246,7 +1240,6 @@ function renderProgress(){
       setKv('p-eta',eta);
     }
   }
-  renderWalk(hasGoal?(now-gw)*kpu:null);
   /* Scale vs calories: the latest weigh-in on or after the start, against the estimate for that morning. */
   var comp=S.weighIns.filter(function(w){return w.date>=sw.date&&w.date<=today});
   $('p-acccard').hidden=!comp.length;
@@ -1271,48 +1264,74 @@ function renderProgress(){
     k.appendChild(dv);k.appendChild(x);li.appendChild(t);li.appendChild(l);li.appendChild(k);ul.appendChild(li);
   }
   progLast={series:series,r:r,gw:gw};
+  renderWalk(hasGoal?(now-gw)*kpu:null);
   renderProgChart();
 }
 
-/* Calories left to the goal turned into hours and km of walking at two paces. Reference only: never feeds the rate. */
+/* Calories left to the goal turned into hours and km at two speeds. Reference only: never feeds the rate.
+   Energy cost: METs by speed from the 2024 Adult Compendium of Physical Activities (level, firm surface; walking up to
+   ~8.9 km/h, running above), placed at the middle of each listed speed range and joined with straight lines.
+   Only what the activity adds on top of the day counts, so kcal per hour = (METs - 1) x body weight in kg. */
+var MET_CURVE=[[2.4,2.3],[3.5,2.8],[4.0,3.0],[5.0,3.8],[5.9,4.8],[6.8,5.5],[7.6,7.0],[8.4,8.5],[9.1,9.0],[9.9,9.3],[10.8,10.5],[11.3,11.0],[12.1,11.8],[12.9,12.0],[13.8,12.5],[14.5,13.0],[16.1,14.8]];
+function metAt(kmh){
+  var c=MET_CURVE;
+  if(kmh<=c[0][0])return c[0][1];
+  for(var i=1;i<c.length;i++)if(kmh<=c[i][0]){var a=c[i-1],b=c[i];return a[1]+(kmh-a[0])/(b[0]-a[0])*(b[1]-a[1])}
+  return c[c.length-1][1];
+}
+function walkKcalPerHour(kmh,kg){return Math.round((metAt(kmh)-1)*kg)}
+/* Current weight for the walk bank: the calorie estimate if there's a starting weight, else the latest weigh-in,
+   else the TDEE calculator's weight; null if none is known. Returned in kg. */
+function walkWeightKg(){
+  if(progLast&&progLast.series.length)return fromU(progLast.series[progLast.series.length-1].w);
+  if(S.weighIns.length)return S.weighIns[S.weighIns.length-1].kg;
+  if(S.calc&&S.calc.weight)return S.calc.unit==='lb'?S.calc.weight*KG_LB:S.calc.weight;
+  return null;
+}
 var progWalkLeft=null;
 function fmtHours(h){return (h<10?h.toFixed(1):fmt(h))+' h'}
 function fmtKm(km){return (km<100?km.toFixed(1):fmt(km))+' km'}
-function walkLine(i,pace){
-  $('p-wsp'+i).textContent=+pace.speed.toFixed(1);
+function walkLine(i,speed){
+  var kg=walkWeightKg();
+  $('p-wsp'+i).textContent=+speed.toFixed(1);
+  if(kg==null){setKv('p-wk'+i,'');setKv('p-w'+i,'—');return}
+  var kph=walkKcalPerHour(speed,kg);
+  setKv('p-wk'+i,fmt(kph)+' kcal/h'+(speed>8.9?' (running)':''));
   if(!progWalkLeft){setKv('p-w'+i,'—');return}
-  var h=progWalkLeft/pace.kcal;
-  setKv('p-w'+i,fmtHours(h)+' · '+fmtKm(h*pace.speed));
+  var h=progWalkLeft/kph;
+  setKv('p-w'+i,fmtHours(h)+' · '+fmtKm(h*speed));
 }
-function walkFields(){for(var i=0;i<2;i++){$('in-ws'+i).value=S.walk[i].speed;$('in-wk'+i).value=S.walk[i].kcal}}
+function walkFields(){for(var i=0;i<2;i++)$('in-ws'+i).value=S.walk[i].speed}
+function walkNote(){
+  var kg=walkWeightKg();
+  $('p-wnote').textContent=kg==null
+    ?'Add your starting weight (or a weigh-in) and this works out what walking alone would take to cover what\'s left of your goal.'
+    :'What walking alone would take to cover what\'s left of your goal. Calories per hour come from your speed and your current weight ('+fmtW(toU(kg))+'), counting only what the walk burns on top of your day. Just for reference; it doesn\'t change your rate, projection or goal date.';
+}
 function renderWalk(left){
   $('p-walkcard').hidden=left==null;
   if(!inForm('f-walk'))walkFields();
   progWalkLeft=left==null?null:Math.max(0,left);
   if(left==null)return;
   setKv('p-wleft',progWalkLeft?fmt(progWalkLeft)+' kcal':'Goal reached');
-  walkLine(0,S.walk[0]);walkLine(1,S.walk[1]);
+  walkNote();
+  walkLine(0,S.walk[0].speed);walkLine(1,S.walk[1].speed);
 }
-/* Live while typing; saved on change/Enter. A value out of range is toasted and put back. */
-function walkRead(i){
-  var v=parseFloat($('in-ws'+i).value),k=parseFloat($('in-wk'+i).value);
-  return {speed:v,kcal:k,okV:v>=1&&v<=15,okK:k>=50&&k<=1500};
-}
+/* Live while typing; saved on change/Enter. A speed out of range is toasted and put back. */
 function walkInput(commit){
-  var next=[];
+  var next=[],bad=false;
   for(var i=0;i<2;i++){
-    var r=walkRead(i);
-    if(commit&&(!r.okV||!r.okK)){
-      toast(!r.okV?'Speed should be between 1 and 15 km/h':'kcal per hour should be between 50 and 1,500');
-      walkFields();next=null;break;
-    }
-    next.push({speed:r.okV?Math.round(r.speed*10)/10:S.walk[i].speed,kcal:r.okK?r.kcal:S.walk[i].kcal});
+    var v=parseFloat($('in-ws'+i).value),ok=v>=2&&v<=16;
+    if(!ok)bad=true;
+    next.push({speed:ok?Math.round(v*10)/10:S.walk[i].speed});
   }
-  if(commit&&next){S.walk=next;save()}
-  var use=next||S.walk;
-  if(progWalkLeft!=null){walkLine(0,use[0]);walkLine(1,use[1])}
+  if(commit){
+    if(bad){toast('Speed should be between 2 and 16 km/h');walkFields();next=S.walk}
+    else{S.walk=next;save()}
+  }
+  if(progWalkLeft!=null){walkLine(0,next[0].speed);walkLine(1,next[1].speed)}
 }
-['in-ws0','in-wk0','in-ws1','in-wk1'].forEach(function(id){
+['in-ws0','in-ws1'].forEach(function(id){
   $(id).addEventListener('input',function(){walkInput(false)});
   $(id).addEventListener('change',function(){walkInput(true)});
 });
